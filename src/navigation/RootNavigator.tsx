@@ -1,25 +1,17 @@
-import React, { useState } from 'react';
-import { createStackNavigator } from '@react-navigation/stack';
-import { RootStackParamList } from '../types';
+import React from 'react';
 import AuthNavigator from './AuthNavigator';
 import MainTabNavigator from './MainTabNavigator';
-
-const Stack = createStackNavigator<RootStackParamList>();
+import SplashScreen from '../components/SplashScreen';
+import { useAuth } from '../context/AuthContext';
 
 const RootNavigator = () => {
-    const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const { user, isLoading } = useAuth();
 
-  return (
-    <Stack.Navigator
-      screenOptions={{
-        headerShown: false,
-      }}
-      initialRouteName="Auth"
-    >
-        <Stack.Screen name="Auth" component={AuthNavigator} />
-        <Stack.Screen name="MainTabs" component={MainTabNavigator} />
-    </Stack.Navigator>
-  );
+  if (isLoading) {
+    return <SplashScreen />;
+  }
+
+  return user ? <MainTabNavigator /> : <AuthNavigator />;
 };
 
 export default RootNavigator;

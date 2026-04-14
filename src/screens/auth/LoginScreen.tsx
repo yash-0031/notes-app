@@ -9,60 +9,66 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { StackNavigationProp } from '@react-navigation/stack';
-import { CommonActions } from '@react-navigation/native';
-import { RootStackParamList, AuthStackParamList } from '../../types';
+import { AuthStackParamList } from '../../types';
 import Input from '../../components/Input';
 import Button from '../../components/Button';
 import { colors } from '../../constants/colors';
+import { useAuth } from '../../context/AuthContext';
+import { extractApiErrorMessage } from '../../utils/errors';
 
 interface LoginScreenProps {
-  navigation: StackNavigationProp<RootStackParamList>;
+  navigation: StackNavigationProp<AuthStackParamList, 'Login'>;
 }
 
 const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
-
+  const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [fieldError, setFieldError] = useState('');
+  const [submitError, setSubmitError] = useState('');
 
-  const handleLogin = () => {
-    setError('');
-
+  const validateForm = () => {
     if (!email.trim()) {
-      setError('Please enter your email');
-      return;
+      setFieldError('Please enter your email');
+      return false;
     }
 
     if (!email.includes('@')) {
-      setError('Please enter a valid email');
-      return;
+      setFieldError('Please enter a valid email');
+      return false;
     }
 
-    if (!password) {
-      setError('Please enter your password');
-      return;
+    if (!password.trim()) {
+      setFieldError('Please enter your password');
+      return false;
     }
 
     if (password.length < 8) {
-      setError('Password must be at least 8 characters');
+      setFieldError('Password must be at least 8 characters');
+      return false;
+    }
+
+    setFieldError('');
+    return true;
+  };
+
+  const handleLogin = async () => {
+    if (!validateForm() || isLoading) {
       return;
     }
 
+    setSubmitError('');
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'MainTabs' }],
-      });
-      console.log('Login successful');
-    }, 1500);
-  };
 
-  const handleNavigateSignUp = () => {
-    (navigation.navigate as any)('SignUp');
+    try {
+      await login(email.trim().toLowerCase(), password);
+    } catch (error) {
+      setSubmitError(extractApiErrorMessage(error, 'Unable to log in'));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -70,12 +76,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-
         <View style={styles.header}>
           <View style={styles.logoContainer}>
             <Text style={styles.logoText}>📝</Text>
@@ -83,8 +88,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
           <Text style={styles.welcomeText}>Welcome Back</Text>
           <Text style={styles.subtitleText}>Sign in to continue</Text>
         </View>
-        <View style={styles.form}>
 
+        <View style={styles.form}>
           <Input
             label="Email"
             placeholder="Enter your email"
@@ -93,6 +98,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
             onChangeText={setEmail}
             keyboardType="email-address"
             autoCapitalize="none"
+            autoCorrect={false}
           />
 
           <Input
@@ -101,40 +107,30 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
             icon="lock"
             value={password}
             onChangeText={setPassword}
-            secureTextEntry={showPassword === false}
-            rightIcon={showPassword === true ? 'visibility' : 'visibility-off'}
-            onRightIconPress={() => setShowPassword(!showPassword)}
+            secureTextEntry={!showPassword}
+            rightIcon={showPassword ? 'visibility' : 'visibility-off'}
+            onRightIconPress={() => setShowPassword((value) => !value)}
+            autoCapitalize="none"
           />
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-          <TouchableOpacity style={styles.forgotPassword}>
-            <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
-          </TouchableOpacity>
+          {fieldError ? <Text style={styles.errorText}>{fieldError}</Text> : null}
+          {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
 
           <Button
             title="Log In"
-            onPress={handleLogin}
-            loading={isLoading === true}
-            style={styles.button}
-          />
-
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>OR</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          <Button
-            title="Continue with Google"
-            onPress={() => console.log('Google login')}
-            variant="secondary"
+            onPress={() => {
+              void handleLogin();
+            }}
+            loading={isLoading}
             style={styles.button}
           />
 
           <View style={styles.signupContainer}>
             <Text style={styles.signupText}>Don't have an account? </Text>
-            <TouchableOpacity onPress={handleNavigateSignUp}>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('SignUp')}
+              disabled={isLoading}
+            >
               <Text style={styles.signupLink}>Sign Up</Text>
             </TouchableOpacity>
           </View>
@@ -186,35 +182,11 @@ const styles = StyleSheet.create({
   errorText: {
     color: colors.danger,
     fontSize: 14,
-    marginBottom: 16,
+    marginBottom: 12,
     textAlign: 'center',
   },
-  forgotPassword: {
-    alignSelf: 'flex-end',
-    marginBottom: 24,
-  },
-  forgotPasswordText: {
-    color: colors.primary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
   button: {
-    marginBottom: 16,
-  },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 24,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.border,
-  },
-  dividerText: {
-    marginHorizontal: 16,
-    color: colors.textLight,
-    fontSize: 14,
+    marginTop: 8,
   },
   signupContainer: {
     flexDirection: 'row',

@@ -1,66 +1,122 @@
 export interface User {
-    id: string;
-    name: string;
-    email: string;
-    avatar?: string;
-}
-
-export interface Attachment {
-    id: string;
-    type: 'pdf' | 'image';
-    name: string;
-    url: string;
+  id: string;
+  email: string;
+  fullName?: string;
+  createdAt: string;
 }
 
 export interface Note {
-    id: string;
-    title: string;
-    content: string;
-    category: Category;
-    isStarred: boolean;
-    createdAt: string;
-    updatedAt: string;
-    attachments: Attachment[];
+  id: string;
+  userId: string;
+  title: string;
+  content?: string;
+  isArchived: boolean;
+  isStarred: boolean;
+  updatedAt?: string;
+  createdAt: string;
 }
 
-export type Category = 'Science' | 'Humanities' | 'Technology' | 'Arts' | 'Other';
+export interface ApiUser {
+  id: string;
+  email: string;
+  full_name?: string;
+  created_at: string;
+}
 
-export interface SharedNote {
-    id: string;
-    noteId: string;
-    note: Note;
-    sharedWith: User;
-    sharedAt: string;
+export interface ApiNote {
+  id: string;
+  user_id: string;
+  title: string;
+  content?: string;
+  is_archived: boolean;
+  updated_at?: string;
+  created_at: string;
+}
+
+export interface ApiError {
+  error: string;
+  message: string | Record<string, string[]>;
+  status_code: number;
+}
+
+export interface ApiPaginatedNotes {
+  notes: ApiNote[];
+  pagination: {
+    page: number;
+    per_page: number;
+    total: number;
+    pages: number;
+    has_next: boolean;
+    has_prev: boolean;
+  };
+}
+
+export interface ApiAuthResponse {
+  access_token: string;
+  refresh_token: string;
+  user: ApiUser;
+}
+
+export interface ApiShare {
+  id: string;
+  note_id: string;
+  shared_with_user_id: string;
+  permission: 'VIEWER' | 'EDITOR';
+  created_at: string;
+}
+
+export interface ApiQuerySource {
+  note_id: string;
+  note_title: string;
+  chunk_text: string;
+  similarity_score: number;
+}
+
+export interface ApiQueryResponse {
+  answer: string;
+  sources: ApiQuerySource[];
+}
+
+export interface QuerySource {
+  noteId: string;
+  noteTitle: string;
+  chunkText: string;
+  similarityScore: number;
+}
+
+export interface QueryResponse {
+  answer: string;
+  sources: QuerySource[];
 }
 
 export type RootStackParamList = {
-    Auth: undefined;
-    MainTabs: undefined;
+  Auth: undefined;
+  MainTabs: undefined;
 };
 
 export type AuthStackParamList = {
-    Login: undefined;
-    SignUp: undefined;
+  Login: undefined;
+  SignUp: undefined;
 };
 
 export type MainTabsParamList = {
-    Home: undefined;
-    Favorites: undefined;
-    AI: undefined;
-    Shared: undefined;
-    MoreOptions: undefined;
+  Home: undefined;
+  Favorites: undefined;
+  AI: undefined;
+  Shared: undefined;
+  MoreOptions: undefined;
 };
 
 export type HomeStackParamList = {
-    HomeScreen: undefined;
-    CreateNote: { note?: Note };
+  HomeScreen: undefined;
+  CreateNote: { note?: Note };
 };
 
 export type FavoritesStackParamList = {
-    FavoritesScreen: undefined;
-    CreateNote: { note?: Note };
+  FavoritesScreen: undefined;
+  CreateNote: { note?: Note };
 };
 
 export type SharedStackParamList = {
-    SharedNotes: undefined;
+  SharedNotes: undefined;
 };

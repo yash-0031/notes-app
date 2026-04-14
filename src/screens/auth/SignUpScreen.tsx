@@ -13,59 +13,73 @@ import { AuthStackParamList } from '../../types';
 import Input from '../../components/Input';
 import Button from '../../components/Button';
 import { colors } from '../../constants/colors';
+import { useAuth } from '../../context/AuthContext';
+import { extractApiErrorMessage } from '../../utils/errors';
 
-type SignUpScreenNavigationProp = StackNavigationProp<AuthStackParamList, 'SignUp'>;
 interface SignUpScreenProps {
-  navigation: SignUpScreenNavigationProp;
+  navigation: StackNavigationProp<AuthStackParamList, 'SignUp'>;
 }
+
 const SignUpScreen: React.FC<SignUpScreenProps> = ({ navigation }) => {
-  const [name, setName] = useState('');
+  const { signup } = useAuth();
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState({
-    name: '',
+    fullName: '',
     email: '',
     password: '',
   });
+  const [submitError, setSubmitError] = useState('');
+
   const validateForm = () => {
-    const newErrors = { name: '', email: '', password: '' };
+    const nextErrors = { fullName: '', email: '', password: '' };
     let isValid = true;
 
-    if (!name.trim()) {
-      newErrors.name = 'Please enter your name';
+    if (!fullName.trim()) {
+      nextErrors.fullName = 'Please enter your name';
       isValid = false;
-    } else if (name.length < 2) {
-      newErrors.name = 'Name must be at least 2 characters';
+    } else if (fullName.trim().length < 2) {
+      nextErrors.fullName = 'Name must be at least 2 characters';
       isValid = false;
     }
+
     if (!email.trim()) {
-      newErrors.email = 'Please enter your email';
+      nextErrors.email = 'Please enter your email';
       isValid = false;
     } else if (!email.includes('@')) {
-      newErrors.email = 'Please enter a valid email';
+      nextErrors.email = 'Please enter a valid email';
       isValid = false;
     }
-    if (!password) {
-      newErrors.password = 'Please enter your password';
+
+    if (!password.trim()) {
+      nextErrors.password = 'Please enter your password';
+      isValid = false;
+    } else if (password.length < 8) {
+      nextErrors.password = 'Password must be at least 8 characters';
       isValid = false;
     }
-    else if (password.length < 8) {
-      newErrors.password = 'Password must be at least 8 characters';
-      isValid = false;
-    }
-    setErrors(newErrors);
+
+    setErrors(nextErrors);
     return isValid;
   };
-  const handleSignUp = () => {
-    if (validateForm()) {
-      setIsLoading(true);
-      setTimeout(() => {
-        setIsLoading(false);
-        console.log('Sign up successful');
-        // Navigate to Login or MainTabs
-      }, 1500);
+
+  const handleSignUp = async () => {
+    if (!validateForm() || isLoading) {
+      return;
+    }
+
+    setSubmitError('');
+    setIsLoading(true);
+
+    try {
+      await signup(email.trim().toLowerCase(), password, fullName.trim());
+    } catch (error) {
+      setSubmitError(extractApiErrorMessage(error, 'Unable to sign up'));
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -77,26 +91,30 @@ const SignUpScreen: React.FC<SignUpScreenProps> = ({ navigation }) => {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.header}>
           <TouchableOpacity
             onPress={() => navigation.goBack()}
             style={styles.backButton}
+            disabled={isLoading}
           >
             <Text style={styles.backButtonText}>←</Text>
           </TouchableOpacity>
           <Text style={styles.title}>Create Account</Text>
           <View style={styles.placeholder} />
         </View>
+
         <View style={styles.form}>
           <Input
             label="Full Name"
             placeholder="Enter your full name"
             icon="person"
-            value={name}
-            onChangeText={setName}
-            error={errors.name}
+            value={fullName}
+            onChangeText={setFullName}
+            error={errors.fullName}
           />
+
           <Input
             label="Email Address"
             placeholder="Enter your email"
@@ -105,46 +123,40 @@ const SignUpScreen: React.FC<SignUpScreenProps> = ({ navigation }) => {
             onChangeText={setEmail}
             keyboardType="email-address"
             autoCapitalize="none"
+            autoCorrect={false}
             error={errors.email}
           />
+
           <Input
             label="Password"
             placeholder="Create a password"
             icon="lock"
             value={password}
             onChangeText={setPassword}
-            secureTextEntry={showPassword === false}
-            rightIcon={showPassword === true ? 'visibility' : 'visibility-off'}
-            onRightIconPress={() => setShowPassword(!showPassword)}
+            secureTextEntry={!showPassword}
+            rightIcon={showPassword ? 'visibility' : 'visibility-off'}
+            onRightIconPress={() => setShowPassword((value) => !value)}
+            autoCapitalize="none"
             error={errors.password}
           />
+
+          {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
+
           <Button
             title="Sign Up"
-            onPress={handleSignUp}
-            loading={isLoading === true}
+            onPress={() => {
+              void handleSignUp();
+            }}
+            loading={isLoading}
             style={styles.button}
           />
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>OR</Text>
-            <View style={styles.dividerLine} />
-          </View>
-          <Button
-            title="Continue with Google"
-            onPress={() => console.log('Google signup')}
-            variant="secondary"
-            style={styles.button}
-          />
-          <TouchableOpacity style={styles.termsContainer}>
-            <Text style={styles.termsText}>
-              By signing up, you agree to our{' '}
-              <Text style={styles.termsLink}>Terms of Service</Text> and{' '}
-              <Text style={styles.termsLink}>Privacy Policy</Text>
-            </Text>
-          </TouchableOpacity>
+
           <View style={styles.loginContainer}>
             <Text style={styles.loginText}>Already have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('Login')}
+              disabled={isLoading}
+            >
               <Text style={styles.loginLink}>Log In</Text>
             </TouchableOpacity>
           </View>
@@ -193,35 +205,13 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   button: {
-    marginBottom: 16,
+    marginTop: 8,
   },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 24,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.border,
-  },
-  dividerText: {
-    marginHorizontal: 16,
-    color: colors.textLight,
+  errorText: {
+    color: colors.danger,
     fontSize: 14,
-  },
-  termsContainer: {
-    marginVertical: 24,
-  },
-  termsText: {
-    fontSize: 14,
-    color: colors.textSecondary,
+    marginBottom: 12,
     textAlign: 'center',
-    lineHeight: 20,
-  },
-  termsLink: {
-    color: colors.primary,
-    fontWeight: '600',
   },
   loginContainer: {
     flexDirection: 'row',
