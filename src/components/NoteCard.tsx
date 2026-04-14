@@ -1,19 +1,19 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Note } from '../types';
 import { colors } from '../constants/colors';
-import { formatTimestamp } from '../utils/mockData';
-
+import { formatTimestamp } from '../utils/date';
 
 interface NoteCardProps {
   note: Note;
   onPress: () => void;
   onStar: (noteId: string) => void;
-  onShare: (note: Note) => void;
+  onShare: (noteId: string) => void;
   onEdit: (note: Note) => void;
   onDelete: (noteId: string) => void;
 }
+
 const NoteCard: React.FC<NoteCardProps> = ({
   note,
   onPress,
@@ -22,26 +22,14 @@ const NoteCard: React.FC<NoteCardProps> = ({
   onEdit,
   onDelete,
 }) => {
-  const getCategoryColor = () => {
-    switch (note.category) {
-      case 'Science':
-        return colors.science;
-      case 'Humanities':
-        return colors.humanities;
-      case 'Technology':
-        return colors.technology;
-      case 'Arts':
-        return colors.arts;
-      default:
-        return colors.other;
-    }
-  };
+  const timestamp = note.updatedAt ?? note.createdAt;
+  const preview = note.content?.trim() || 'No content yet. Tap to open the note.';
 
   return (
     <TouchableOpacity
       style={styles.container}
       onPress={onPress}
-      activeOpacity={0.7}
+      activeOpacity={0.75}
     >
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -49,58 +37,37 @@ const NoteCard: React.FC<NoteCardProps> = ({
             {note.title}
           </Text>
         </View>
-        <TouchableOpacity
-          onPress={() => onStar(note.id)}
-          style={styles.starButton}
-        >
+        <TouchableOpacity onPress={() => onStar(note.id)} style={styles.starButton}>
           <MaterialIcons
-            name={note.isStarred === true ? 'star' : 'star-border'}
+            name={note.isStarred ? 'star' : 'star-border'}
             size={24}
-            color={note.isStarred === true ? colors.warning : colors.textLight}
+            color={note.isStarred ? colors.warning : colors.textLight}
           />
         </TouchableOpacity>
       </View>
+
       <View style={styles.metadata}>
-        <View
-          style={[styles.categoryBadge, { backgroundColor: getCategoryColor() }]}
-        >
-          <Text style={styles.categoryText}>{note.category}</Text>
+        <View style={styles.noteBadge}>
+          <Text style={styles.noteBadgeText}>
+            {note.isArchived ? 'Archived' : 'Active'}
+          </Text>
         </View>
-        <Text style={styles.timestamp}>{formatTimestamp(note.updatedAt)}</Text>
+        <Text style={styles.timestamp}>{formatTimestamp(timestamp)}</Text>
       </View>
+
       <Text style={styles.preview} numberOfLines={2}>
-        {note.content}
+        {preview}
       </Text>
+
       <View style={styles.actions}>
-        <TouchableOpacity
-          style={styles.actionButton}
-          onPress={() => onEdit(note)}
-        >
-          <MaterialIcons
-            name="edit"
-            size={20}
-            color={colors.textSecondary}
-          />
+        <TouchableOpacity style={styles.actionButton} onPress={() => onEdit(note)}>
+          <MaterialIcons name="edit" size={20} color={colors.textSecondary} />
         </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.actionButton}
-          onPress={() => onShare(note)}
-        >
-          <MaterialIcons
-            name="share"
-            size={20}
-            color={colors.textSecondary}
-          />
+        <TouchableOpacity style={styles.actionButton} onPress={() => onShare(note.id)}>
+          <MaterialIcons name="share" size={20} color={colors.textSecondary} />
         </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.actionButton}
-          onPress={() => onDelete(note.id)}
-        >
-          <MaterialIcons
-            name="delete"
-            size={20}
-            color={colors.danger}
-          />
+        <TouchableOpacity style={styles.actionButton} onPress={() => onDelete(note.id)}>
+          <MaterialIcons name="archive" size={20} color={colors.textSecondary} />
         </TouchableOpacity>
       </View>
     </TouchableOpacity>
@@ -116,61 +83,52 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     marginBottom: 8,
   },
-  
   headerLeft: {
     flex: 1,
     marginRight: 8,
   },
-  
   title: {
     fontSize: 18,
     fontWeight: '600',
     color: colors.textPrimary,
     lineHeight: 24,
   },
-  
   starButton: {
     padding: 4,
   },
-  
   metadata: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 8,
   },
-  
-  categoryBadge: {
+  noteBadge: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
     marginRight: 8,
+    backgroundColor: colors.inputBackground,
   },
-  
-  categoryText: {
+  noteBadgeText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.textWhite,
+    color: colors.textSecondary,
   },
-  
   timestamp: {
     fontSize: 12,
     color: colors.textSecondary,
   },
-  
   preview: {
     fontSize: 14,
     color: colors.textSecondary,
     lineHeight: 20,
     marginBottom: 12,
   },
-  
   actions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
@@ -178,7 +136,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     paddingTop: 12,
   },
-  
   actionButton: {
     padding: 8,
     marginLeft: 4,

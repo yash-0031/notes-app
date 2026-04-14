@@ -1,79 +1,44 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
-  Image,
   Alert,
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { User } from '../../types';
-import { mockCurrentUser } from '../../utils/mockData';
-import Input from '../../components/Input';
 import Button from '../../components/Button';
 import { colors } from '../../constants/colors';
-2
-const MoreOptionsScreen = () => {
-  const [user, setUser] = useState<User>(mockCurrentUser);
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [errors, setErrors] = useState({
-    password: '',
-    confirmPassword: '',
-  });
-  const validatePassword = () => {
-    const newErrors = { password: '', confirmPassword: '' };
-    let isValid = true;
+import { useAuth } from '../../context/AuthContext';
 
-    if (password && password.length < 8) {
-      newErrors.password = 'Password must be at least 8 characters';
-      isValid = false;
-    }
-    if (password !== confirmPassword) {
-      newErrors.confirmPassword = 'Passwords do not match';
-      isValid = false;
-    }
-    setErrors(newErrors);
-    return isValid;
-  };
-  const handleSave = () => {
-    if (!password && !confirmPassword) {
-      Alert.alert('Info', 'Enter a new password to update');
-      return;
-    }
-    if (validatePassword()) {
-      setIsSaving(true);
-      setTimeout(() => {
-        setIsSaving(false);
-        Alert.alert('Success', 'Password updated successfully');
-        setPassword('');
-        setConfirmPassword('');
-      }, 1000);
-    }
-  };
+const MoreOptionsScreen = () => {
+  const { user, logout } = useAuth();
+
   const handleLogout = () => {
-    Alert.alert(
-      'Logout',
-      'Are you sure you want to logout?',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
+    Alert.alert('Logout', 'Are you sure you want to logout?', [
+      {
+        text: 'Cancel',
+        style: 'cancel',
+      },
+      {
+        text: 'Logout',
+        style: 'destructive',
+        onPress: () => {
+          void logout();
         },
-        {
-          text: 'Logout',
-          style: 'destructive',
-          onPress: () => {
-            console.log('Logout');
-          },
-        },
-      ]
-    );
+      },
+    ]);
   };
+
+  const joinedAt = user?.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'Unknown';
+  const initials = user?.fullName
+    ? user.fullName
+        .split(' ')
+        .map((part) => part[0])
+        .join('')
+        .toUpperCase()
+        .slice(0, 2)
+    : 'U';
 
   return (
     <ScrollView
@@ -83,57 +48,47 @@ const MoreOptionsScreen = () => {
     >
       <View style={styles.header}>
         <View style={styles.profileImageContainer}>
-          <Image
-            source={{ uri: user.avatar }}
-            style={styles.profileImage}
-          />
-          <TouchableOpacity style={styles.cameraOverlay}>
-            <MaterialIcons name="camera-alt" size={20} color={colors.textWhite} />
-          </TouchableOpacity>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initials}</Text>
+          </View>
         </View>
 
-        <Text style={styles.userName}>{user.name}</Text>
+        <Text style={styles.userName}>{user?.fullName ?? 'Your profile'}</Text>
+        <Text style={styles.userEmail}>{user?.email ?? ''}</Text>
       </View>
+
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <MaterialIcons name="email" size={20} color={colors.primary} />
+          <Text style={styles.rowText}>{user?.email ?? 'No email available'}</Text>
+        </View>
+        <View style={styles.row}>
+          <MaterialIcons name="event" size={20} color={colors.primary} />
+          <Text style={styles.rowText}>Joined {joinedAt}</Text>
+        </View>
+        <View style={styles.row}>
+          <MaterialIcons name="shield" size={20} color={colors.primary} />
+          <Text style={styles.rowText}>
+            Password and profile edits are managed by the backend flow
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>About</Text>
+        <Text style={styles.sectionText}>
+          Notes, favorites, shared notes, and AI tools all stay in sync with your
+          account.
+        </Text>
+      </View>
+
       <View style={styles.form}>
-        <Input
-          label="Email"
-          value={user.email}
-          editable={false}
-          icon="email"
-        />
-        <Input
-          label="New Password"
-          placeholder="Enter new password"
-          value={password}
-          onChangeText={setPassword}
-          icon="lock"
-          secureTextEntry={!showPassword}
-          rightIcon={showPassword ? 'visibility' : 'visibility-off'}
-          onRightIconPress={() => setShowPassword(!showPassword)}
-          error={errors.password}
-        />
-        <Input
-          label="Confirm Password"
-          placeholder="Confirm new password"
-          value={confirmPassword}
-          onChangeText={setConfirmPassword}
-          icon="lock"
-          secureTextEntry={!showPassword}
-          error={errors.confirmPassword}
-        />
         <Button
-          title="Save Changes"
-          onPress={handleSave}
-          loading={isSaving}
-          style={styles.saveButton}
-        />
-        <TouchableOpacity
-          style={styles.logoutButton}
+          title="Logout"
           onPress={handleLogout}
-        >
-          <MaterialIcons name="logout" size={20} color={colors.danger} />
-          <Text style={styles.logoutText}>Logout</Text>
-        </TouchableOpacity>
+          variant="danger"
+          style={styles.logoutButton}
+        />
       </View>
     </ScrollView>
   );
@@ -149,58 +104,71 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
-    marginBottom: 32,
+    marginBottom: 24,
   },
   profileImageContainer: {
     width: 120,
     height: 120,
-    position: 'relative',
     marginBottom: 16,
   },
-  profileImage: {
+  avatar: {
     width: '100%',
     height: '100%',
     borderRadius: 60,
-  },
-  cameraOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
+    backgroundColor: colors.primaryLight,
     alignItems: 'center',
-    borderWidth: 3,
-    borderColor: colors.background,
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 34,
+    fontWeight: '700',
+    color: colors.textWhite,
   },
   userName: {
     fontSize: 24,
     fontWeight: '700',
     color: colors.textPrimary,
   },
+  userEmail: {
+    marginTop: 6,
+    fontSize: 14,
+    color: colors.textSecondary,
+  },
+  card: {
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    padding: 18,
+    marginBottom: 16,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  rowText: {
+    marginLeft: 10,
+    fontSize: 15,
+    color: colors.textPrimary,
+    flex: 1,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    marginBottom: 8,
+  },
+  sectionText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textSecondary,
+  },
   form: {
     marginBottom: 24,
   },
-  saveButton: {
-    marginBottom: 24,
-  },
   logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-    borderRadius: 12,
-    backgroundColor: colors.inputBackground,
-    borderWidth: 1,
-    borderColor: colors.danger,
-  },
-  logoutText: {
-    color: colors.danger,
-    fontSize: 16,
-    fontWeight: '600',
-    marginLeft: 8,
+    marginBottom: 12,
   },
 });
 

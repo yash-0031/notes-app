@@ -1,75 +1,101 @@
-import React, { useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
+  ActivityIndicator,
+  Alert,
   FlatList,
+  StyleSheet,
+  Text,
   TouchableOpacity,
+  View,
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { FavoritesStackParamList, Note } from '../../types';
-import { mockNotes } from '../../utils/mockData';
 import NoteCard from '../../components/NoteCard';
+import ShareDialog from '../../components/ShareDialog';
 import { colors } from '../../constants/colors';
+import { useNotes } from '../../context/NotesContext';
+import { extractApiErrorMessage } from '../../utils/errors';
 
-type FavoritesScreenNavigationProp = StackNavigationProp<FavoritesStackParamList, 'FavoritesScreen'>;
 interface FavoritesScreenProps {
-  navigation: FavoritesScreenNavigationProp;
+  navigation: StackNavigationProp<FavoritesStackParamList, 'FavoritesScreen'>;
 }
+
 const FavoritesScreen: React.FC<FavoritesScreenProps> = ({ navigation }) => {
-  const [favoriteNotes, setFavoriteNotes] = useState<Note[]>(() =>
-    mockNotes.filter(note => note.isStarred)
+  const {
+    notes,
+    isLoading,
+    fetchNotes,
+    archiveNote,
+    toggleStar,
+    shareNote,
+  } = useNotes();
+  const [shareNoteId, setShareNoteId] = useState<string | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [isSharing, setIsSharing] = useState(false);
+
+  useEffect(() => {
+    if (notes.length === 0) {
+      void fetchNotes().catch(() => undefined);
+    }
+  }, [fetchNotes, notes.length]);
+
+  const favoriteNotes = useMemo(
+    () => notes.filter((note) => note.isStarred && !note.isArchived),
+    [notes]
   );
-  const handleNotePress = (note: Note) => {
-    (navigation.navigate as any)('CreateNote', { note });
-  };
-  const handleToggleStar = (noteId: string) => {
-    const updatedNotes = favoriteNotes.map(note =>
-      note.id === noteId ? { ...note, isStarred: !note.isStarred } : note
-    );
-    setFavoriteNotes(updatedNotes.filter(note => note.isStarred));
-  };
-  const handleShare = (note: Note) => {
-    console.log('Share note:', note.title);
-    
-  };
-  const handleEdit = (note: Note) => {
-    (navigation.navigate as any)('CreateNote', { note });
-  };
+
   const handleDelete = (noteId: string) => {
-    const updatedNotes = favoriteNotes.filter(note => note.id !== noteId);
-    setFavoriteNotes(updatedNotes);
+    Alert.alert('Archive note?', 'This removes it from your active list.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Archive',
+        style: 'destructive',
+        onPress: () => {
+          void archiveNote(noteId).catch((archiveError) => {
+            Alert.alert('Unable to archive note', extractApiErrorMessage(archiveError));
+          });
+        },
+      },
+    ]);
   };
-  const handleCreateNote = () => {
-    (navigation.navigate as any)('CreateNote');
+
+  const handleShareSubmit = async (email: string, permission: 'VIEWER' | 'EDITOR') => {
+    if (!shareNoteId) {
+      return;
+    }
+
+    setIsSharing(true);
+    setShareError(null);
+    try {
+      await shareNote(shareNoteId, email, permission);
+      setShareNoteId(null);
+      Alert.alert('Shared', `The note was shared with ${email}.`);
+    } catch (shareRequestError) {
+      setShareError(extractApiErrorMessage(shareRequestError, 'Failed to share note'));
+    } finally {
+      setIsSharing(false);
+    }
   };
-  const renderNoteCard = useCallback(
-    ({ item }: { item: Note }) => (
-      <NoteCard
-        note={item}
-        onPress={() => handleNotePress(item)}
-        onStar={handleToggleStar}
-        onShare={handleShare}
-        onEdit={handleEdit}
-        onDelete={handleDelete}
-      />
-    ),
-    [navigation]
+
+  const renderNoteCard = ({ item }: { item: Note }) => (
+    <NoteCard
+      note={item}
+      onPress={() => navigation.navigate('CreateNote', { note: item })}
+      onStar={(noteId) => {
+        void toggleStar(noteId);
+      }}
+      onShare={setShareNoteId}
+      onEdit={(note) => navigation.navigate('CreateNote', { note })}
+      onDelete={handleDelete}
+    />
   );
+
   const renderEmptyState = () => (
     <View style={styles.emptyState}>
-      <MaterialIcons name="star" size={64} color={colors.textLight} />
+      <MaterialIcons name="star-border" size={64} color={colors.textLight} />
       <Text style={styles.emptyStateTitle}>No favorites yet</Text>
-      <Text style={styles.emptyStateText}>
-        Star notes to see them here
-      </Text>
-      <TouchableOpacity
-        style={styles.createButton}
-        onPress={handleCreateNote}
-      >
-        <Text style={styles.createButtonText}>Create First Note</Text>
-      </TouchableOpacity>
+      <Text style={styles.emptyStateText}>Star notes to keep them within easy reach.</Text>
     </View>
   );
 
@@ -77,25 +103,45 @@ const FavoritesScreen: React.FC<FavoritesScreenProps> = ({ navigation }) => {
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Favorites</Text>
+        <Text style={styles.headerSubtitle}>Your starred notes live here.</Text>
       </View>
-      <FlatList
-        data={favoriteNotes}
-        renderItem={renderNoteCard}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={[
-          styles.listContent,
-          favoriteNotes.length === 0 && styles.listContentEmpty,
-        ]}
-        ListEmptyComponent={renderEmptyState}
-        showsVerticalScrollIndicator={false}
-      />
+
+      {isLoading && notes.length === 0 ? (
+        <View style={styles.loader}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      ) : (
+        <FlatList
+          data={favoriteNotes}
+          renderItem={renderNoteCard}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={[
+            styles.listContent,
+            favoriteNotes.length === 0 && styles.listContentEmpty,
+          ]}
+          ListEmptyComponent={renderEmptyState}
+          showsVerticalScrollIndicator={false}
+        />
+      )}
+
       <TouchableOpacity
         style={styles.fab}
-        onPress={handleCreateNote}
-        activeOpacity={0.8}
+        onPress={() => navigation.navigate('CreateNote', {})}
+        activeOpacity={0.85}
       >
         <MaterialIcons name="add" size={28} color={colors.textWhite} />
       </TouchableOpacity>
+
+      <ShareDialog
+        visible={shareNoteId !== null}
+        isLoading={isSharing}
+        error={shareError}
+        onClose={() => {
+          setShareError(null);
+          setShareNoteId(null);
+        }}
+        onSubmit={handleShareSubmit}
+      />
     </View>
   );
 };
@@ -108,7 +154,7 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: colors.background,
     paddingHorizontal: 24,
-    paddingVertical: 16,
+    paddingVertical: 18,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -117,41 +163,37 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.textPrimary,
   },
-  listContent: {
-    padding: 16,
+  headerSubtitle: {
+    marginTop: 4,
+    color: colors.textSecondary,
   },
-  listContentEmpty: {
-    flex: 1,
-  },
-  emptyState: {
+  loader: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 80,
+  },
+  listContent: {
+    padding: 16,
+    paddingBottom: 96,
+  },
+  listContentEmpty: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingHorizontal: 24,
   },
   emptyStateTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: colors.textPrimary,
     marginTop: 16,
     marginBottom: 8,
+    fontSize: 20,
+    fontWeight: '700',
+    color: colors.textPrimary,
   },
   emptyStateText: {
-    fontSize: 16,
     color: colors.textSecondary,
     textAlign: 'center',
-    marginBottom: 24,
-  },
-  createButton: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  createButtonText: {
-    color: colors.textWhite,
-    fontSize: 16,
-    fontWeight: '600',
   },
   fab: {
     position: 'absolute',
@@ -164,10 +206,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    elevation: 6,
   },
 });
 
