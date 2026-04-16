@@ -25,6 +25,7 @@ export function mapNote(api: ApiNote, isStarred = false): Note {
     isArchived: api.is_archived,
     isStarred,
     sharePermission: api.share_permission,
+    shareCount: api.share_count ?? 0,
     updatedAt: api.updated_at,
     createdAt: api.created_at,
   };

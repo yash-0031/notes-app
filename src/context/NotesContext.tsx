@@ -233,7 +233,17 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const shareNote = useCallback(
     async (noteId: string, email: string, permission: 'VIEWER' | 'EDITOR') => {
       try {
-        await apiClient.post(`/notes/${noteId}/share`, { email, permission });
+        const response = await apiClient.post<{ note: ApiNote }>(`/notes/${noteId}/share`, {
+          email,
+          permission,
+        });
+        setNotes((previous) =>
+          previous.map((note) =>
+            note.id === noteId
+              ? { ...note, ...mapNote(response.data.note, note.isStarred) }
+              : note
+          )
+        );
       } catch (err: any) {
         setError(err.response?.data?.message || 'Failed to share note');
         throw err;

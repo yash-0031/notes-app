@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Platform,
   RefreshControl,
   StyleSheet,
   Text,
@@ -38,6 +39,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [shareNoteId, setShareNoteId] = useState<string | null>(null);
   const [shareError, setShareError] = useState<string | null>(null);
+  const [shareSuccess, setShareSuccess] = useState<string | null>(null);
   const [isSharing, setIsSharing] = useState(false);
 
   const loadNotes = useCallback(
@@ -101,12 +103,23 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
     setIsSharing(true);
     setShareError(null);
+    setShareSuccess(null);
     try {
       await shareNote(shareNoteId, email, permission);
       setShareNoteId(null);
-      Alert.alert('Shared', `The note was shared with ${email}.`);
+      const message = `The note was shared with ${email}.`;
+      setShareSuccess(message);
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.alert(message);
+      } else {
+        Alert.alert('Shared', message);
+      }
     } catch (shareRequestError) {
-      setShareError(extractApiErrorMessage(shareRequestError, 'Failed to share note'));
+      const message = extractApiErrorMessage(shareRequestError, 'Failed to share note');
+      setShareError(message);
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.alert(message);
+      }
     } finally {
       setIsSharing(false);
     }
@@ -181,6 +194,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             </TouchableOpacity>
           ) : null}
         </View>
+        {shareSuccess ? <Text style={styles.successText}>{shareSuccess}</Text> : null}
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
       </View>
 
@@ -275,6 +289,11 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: colors.danger,
+    marginTop: 10,
+    fontSize: 13,
+  },
+  successText: {
+    color: colors.success,
     marginTop: 10,
     fontSize: 13,
   },

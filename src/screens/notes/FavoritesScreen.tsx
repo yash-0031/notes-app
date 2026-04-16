@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -32,6 +33,7 @@ const FavoritesScreen: React.FC<FavoritesScreenProps> = ({ navigation }) => {
   } = useNotes();
   const [shareNoteId, setShareNoteId] = useState<string | null>(null);
   const [shareError, setShareError] = useState<string | null>(null);
+  const [shareSuccess, setShareSuccess] = useState<string | null>(null);
   const [isSharing, setIsSharing] = useState(false);
 
   useEffect(() => {
@@ -67,12 +69,23 @@ const FavoritesScreen: React.FC<FavoritesScreenProps> = ({ navigation }) => {
 
     setIsSharing(true);
     setShareError(null);
+    setShareSuccess(null);
     try {
       await shareNote(shareNoteId, email, permission);
       setShareNoteId(null);
-      Alert.alert('Shared', `The note was shared with ${email}.`);
+      const message = `The note was shared with ${email}.`;
+      setShareSuccess(message);
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.alert(message);
+      } else {
+        Alert.alert('Shared', message);
+      }
     } catch (shareRequestError) {
-      setShareError(extractApiErrorMessage(shareRequestError, 'Failed to share note'));
+      const message = extractApiErrorMessage(shareRequestError, 'Failed to share note');
+      setShareError(message);
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.alert(message);
+      }
     } finally {
       setIsSharing(false);
     }
@@ -104,6 +117,7 @@ const FavoritesScreen: React.FC<FavoritesScreenProps> = ({ navigation }) => {
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Favorites</Text>
         <Text style={styles.headerSubtitle}>Your starred notes live here.</Text>
+        {shareSuccess ? <Text style={styles.successText}>{shareSuccess}</Text> : null}
       </View>
 
       {isLoading && notes.length === 0 ? (
@@ -166,6 +180,11 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     marginTop: 4,
     color: colors.textSecondary,
+  },
+  successText: {
+    marginTop: 8,
+    color: colors.success,
+    fontSize: 13,
   },
   loader: {
     flex: 1,
