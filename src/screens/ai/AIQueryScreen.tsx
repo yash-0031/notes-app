@@ -76,6 +76,8 @@ const AIQueryScreen: React.FC = () => {
           indexed_notes: number;
           pending_notes: number;
           is_ready: boolean;
+          search_window_limit: number;
+          accessible_total_notes: number;
         }>('/query/status');
 
         if (!active) {
@@ -87,6 +89,8 @@ const AIQueryScreen: React.FC = () => {
           indexedNotes: response.data.indexed_notes,
           pendingNotes: response.data.pending_notes,
           isReady: response.data.is_ready,
+          searchWindowLimit: response.data.search_window_limit,
+          accessibleTotalNotes: response.data.accessible_total_notes,
         });
         setIndexError(null);
       } catch (statusError) {
@@ -204,9 +208,15 @@ const AIQueryScreen: React.FC = () => {
                   {indexStatus.totalNotes === 0
                     ? 'Create some notes first so AI can build its search index.'
                     : indexStatus.isReady
-                      ? `Indexed ${indexStatus.indexedNotes} of ${indexStatus.totalNotes} notes. You can ask questions now.`
-                      : `Indexed ${indexStatus.indexedNotes} of ${indexStatus.totalNotes} notes. Please wait until indexing completes.`}
+                      ? `Indexed ${indexStatus.indexedNotes} of ${indexStatus.totalNotes} notes in your latest ${indexStatus.searchWindowLimit} accessible notes. You can ask questions now.`
+                      : `Indexed ${indexStatus.indexedNotes} of ${indexStatus.totalNotes} notes in your latest ${indexStatus.searchWindowLimit} accessible notes. Please wait until indexing completes.`}
                 </Text>
+                {indexStatus.accessibleTotalNotes > indexStatus.totalNotes ? (
+                  <Text style={styles.indexHint}>
+                    AI currently searches your latest {indexStatus.searchWindowLimit} accessible
+                    notes out of {indexStatus.accessibleTotalNotes} total.
+                  </Text>
+                ) : null}
                 {indexStatus.totalNotes > 0 ? (
                   <View style={styles.progressTrack}>
                     <View
@@ -433,6 +443,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: colors.textSecondary,
+  },
+  indexHint: {
+    marginTop: 8,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.textLight,
   },
   indexError: {
     color: colors.danger,

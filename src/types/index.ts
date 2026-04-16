@@ -110,6 +110,8 @@ export interface QueryIndexStatus {
   indexedNotes: number;
   pendingNotes: number;
   isReady: boolean;
+  searchWindowLimit: number;
+  accessibleTotalNotes: number;
 }
 
 export type RootStackParamList = {
