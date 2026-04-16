@@ -90,7 +90,7 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const response = await apiClient.get<ApiPaginatedNotes>('/notes', {
         params: {
           page,
-          per_page: 20,
+          per_page: 5,
           ...(search ? { search } : {}),
         },
       });
