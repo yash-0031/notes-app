@@ -36,6 +36,7 @@ const CreateNoteScreen: React.FC<CreateNoteScreenProps> = ({ navigation, route }
   const [isSaving, setIsSaving] = useState(false);
   const [isHydrating, setIsHydrating] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
+  const isReadOnlySharedNote = currentNote?.sharePermission === 'VIEWER';
 
   useEffect(() => {
     setCurrentNote(note ?? null);
@@ -64,7 +65,11 @@ const CreateNoteScreen: React.FC<CreateNoteScreenProps> = ({ navigation, route }
           return;
         }
 
-        setCurrentNote(hydrated);
+        setCurrentNote((previous) =>
+          previous?.sharePermission
+            ? { ...hydrated, sharePermission: previous.sharePermission }
+            : hydrated
+        );
         setTitle(hydrated.title);
         setContent(hydrated.content ?? '');
       })
@@ -101,6 +106,11 @@ const CreateNoteScreen: React.FC<CreateNoteScreenProps> = ({ navigation, route }
 
     if (!content.trim()) {
       Alert.alert('Error', 'Please enter some content');
+      return;
+    }
+
+    if (isReadOnlySharedNote) {
+      Alert.alert('Read-only note', 'This shared note can be viewed, but not edited.');
       return;
     }
 
@@ -157,10 +167,10 @@ const CreateNoteScreen: React.FC<CreateNoteScreenProps> = ({ navigation, route }
           <Text
             style={[
               styles.saveButton,
-              (!title.trim() || isHydrating) && styles.saveButtonDisabled,
+              (!title.trim() || isHydrating || isReadOnlySharedNote) && styles.saveButtonDisabled,
             ]}
           >
-            Save
+            {isReadOnlySharedNote ? 'Read only' : 'Save'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -176,6 +186,14 @@ const CreateNoteScreen: React.FC<CreateNoteScreenProps> = ({ navigation, route }
           </View>
         ) : null}
 
+        {isReadOnlySharedNote ? (
+          <View style={styles.readOnlyBanner}>
+            <Text style={styles.readOnlyText}>
+              This note was shared with view-only access.
+            </Text>
+          </View>
+        ) : null}
+
         <TextInput
           style={styles.titleInput}
           placeholder="Note Title"
@@ -183,7 +201,7 @@ const CreateNoteScreen: React.FC<CreateNoteScreenProps> = ({ navigation, route }
           value={title}
           onChangeText={setTitle}
           autoFocus={!note}
-          editable={!isHydrating}
+          editable={!isHydrating && !isReadOnlySharedNote}
         />
 
         <View style={styles.metadata}>
@@ -200,7 +218,7 @@ const CreateNoteScreen: React.FC<CreateNoteScreenProps> = ({ navigation, route }
           onChangeText={setContent}
           multiline
           textAlignVertical="top"
-          editable={!isHydrating}
+          editable={!isHydrating && !isReadOnlySharedNote}
         />
 
         <View style={styles.footer}>
@@ -252,6 +270,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 16,
+  },
+  readOnlyBanner: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: colors.inputBackground,
+    marginBottom: 16,
+  },
+  readOnlyText: {
+    color: colors.textSecondary,
   },
   hydrationText: {
     marginLeft: 10,

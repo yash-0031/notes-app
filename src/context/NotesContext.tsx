@@ -2,13 +2,16 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import apiClient from '../services/api';
 import { ApiNote, ApiPaginatedNotes, ApiQueryResponse, Note, QueryResponse } from '../types';
 import favoritesStorage from '../utils/favoritesStorage';
 import { mapNote, mapQuerySource } from '../utils/mappers';
+import { useAuth } from './AuthContext';
 
 interface Pagination {
   page: number;
@@ -48,13 +51,25 @@ const defaultPagination: Pagination = {
 const NotesContext = createContext<NotesContextType | undefined>(undefined);
 
 export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
   const [notes, setNotes] = useState<Note[]>([]);
   const [sharedNotes, setSharedNotes] = useState<Note[]>([]);
   const [pagination, setPagination] = useState<Pagination>(defaultPagination);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const latestRequestId = useRef(0);
+
+  useEffect(() => {
+    favoritesStorage.setScope(user?.id);
+    setNotes([]);
+    setSharedNotes([]);
+    setPagination(defaultPagination);
+    setError(null);
+  }, [user?.id]);
 
   const fetchNotes = useCallback(async (page = 1, search?: string) => {
+    const requestId = latestRequestId.current + 1;
+    latestRequestId.current = requestId;
     setIsLoading(true);
     setError(null);
     try {
@@ -69,6 +84,10 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const mappedNotes = response.data.notes.map((apiNote: ApiNote) =>
         mapNote(apiNote, favoriteIds.includes(apiNote.id))
       );
+
+      if (latestRequestId.current !== requestId) {
+        return;
+      }
 
       if (page > 1) {
         setNotes((previous) => {
@@ -88,10 +107,15 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         hasPrev: response.data.pagination.has_prev,
       });
     } catch (err: any) {
+      if (latestRequestId.current !== requestId) {
+        return;
+      }
       setError(err.response?.data?.message || 'Failed to fetch notes');
       throw err;
     } finally {
-      setIsLoading(false);
+      if (latestRequestId.current === requestId) {
+        setIsLoading(false);
+      }
     }
   }, []);
 

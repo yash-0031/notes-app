@@ -9,10 +9,10 @@ const expoExtra = Constants.expoConfig?.extra as
 
 function getDefaultBaseUrl(): string {
   if (Platform.OS === 'android' && __DEV__) {
-    return 'http://10.0.2.2:5000/api/v1';
+    return 'http://10.0.2.2:5001/api/v1';
   }
 
-  return 'http://localhost:5000/api/v1';
+  return 'http://localhost:5001/api/v1';
 }
 
 export const config = {
