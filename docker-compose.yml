@@ -1,0 +1,10 @@
+services:
+  frontend:
+    build:
+      context: .
+      args:
+        API_BASE_URL: ${API_BASE_URL:-http://localhost:5000/api/v1}
+    container_name: noteshare_frontend_only
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    restart: unless-stopped
