@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -12,11 +12,12 @@ import {
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { QuerySource } from '../../types';
+import { QueryIndexStatus, QuerySource } from '../../types';
 import SourceCard from '../../components/SourceCard';
 import { colors } from '../../constants/colors';
 import { extractApiErrorMessage } from '../../utils/errors';
 import { useNotes } from '../../context/NotesContext';
+import apiClient from '../../services/api';
 
 interface QueryHistoryItem {
   timestamp: number;
@@ -40,9 +41,17 @@ const AIQueryScreen: React.FC = () => {
   const [currentSources, setCurrentSources] = useState<QuerySource[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<QueryHistoryItem[]>([]);
+  const [indexStatus, setIndexStatus] = useState<QueryIndexStatus | null>(null);
+  const [isIndexLoading, setIsIndexLoading] = useState(true);
+  const [indexError, setIndexError] = useState<string | null>(null);
 
   const trimmedQuestion = question.trim();
-  const canAsk = trimmedQuestion.length >= 3 && !isLoading;
+  const canAsk =
+    trimmedQuestion.length >= 3 &&
+    !isLoading &&
+    !!indexStatus?.isReady &&
+    !isIndexLoading &&
+    !indexError;
   const isNoNotesResponse = useMemo(() => {
     if (!currentAnswer) return false;
     const lower = currentAnswer.toLowerCase();
@@ -52,6 +61,57 @@ const AIQueryScreen: React.FC = () => {
       lower.includes("couldn't find any relevant information")
     );
   }, [currentAnswer]);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadStatus = async () => {
+      if (active) {
+        setIsIndexLoading(true);
+      }
+
+      try {
+        const response = await apiClient.get<{
+          total_notes: number;
+          indexed_notes: number;
+          pending_notes: number;
+          is_ready: boolean;
+        }>('/query/status');
+
+        if (!active) {
+          return;
+        }
+
+        setIndexStatus({
+          totalNotes: response.data.total_notes,
+          indexedNotes: response.data.indexed_notes,
+          pendingNotes: response.data.pending_notes,
+          isReady: response.data.is_ready,
+        });
+        setIndexError(null);
+      } catch (statusError) {
+        if (!active) {
+          return;
+        }
+        setIndexError(extractApiErrorMessage(statusError, 'Unable to check AI indexing status.'));
+      } finally {
+        if (active) {
+          setIsIndexLoading(false);
+        }
+      }
+    };
+
+    void loadStatus();
+
+    const intervalId = setInterval(() => {
+      void loadStatus();
+    }, 5000);
+
+    return () => {
+      active = false;
+      clearInterval(intervalId);
+    };
+  }, []);
 
   const handleAsk = async (nextQuestion?: string) => {
     const askedQuestion = (nextQuestion ?? question).trim();
@@ -110,6 +170,64 @@ const AIQueryScreen: React.FC = () => {
         </View>
 
         <View style={styles.queryCard}>
+          <View style={styles.indexCard}>
+            <View style={styles.indexHeader}>
+              <Text style={styles.sectionLabel}>AI Index</Text>
+              {isIndexLoading ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <View
+                  style={[
+                    styles.indexBadge,
+                    indexStatus?.isReady ? styles.indexBadgeReady : styles.indexBadgePending,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.indexBadgeText,
+                      indexStatus?.isReady
+                        ? styles.indexBadgeTextReady
+                        : styles.indexBadgeTextPending,
+                    ]}
+                  >
+                    {indexStatus?.isReady ? 'Ready' : 'Indexing'}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {indexError ? (
+              <Text style={styles.indexError}>{indexError}</Text>
+            ) : indexStatus ? (
+              <>
+                <Text style={styles.indexText}>
+                  {indexStatus.totalNotes === 0
+                    ? 'Create some notes first so AI can build its search index.'
+                    : indexStatus.isReady
+                      ? `Indexed ${indexStatus.indexedNotes} of ${indexStatus.totalNotes} notes. You can ask questions now.`
+                      : `Indexed ${indexStatus.indexedNotes} of ${indexStatus.totalNotes} notes. Please wait until indexing completes.`}
+                </Text>
+                {indexStatus.totalNotes > 0 ? (
+                  <View style={styles.progressTrack}>
+                    <View
+                      style={[
+                        styles.progressFill,
+                        {
+                          width: `${Math.max(
+                            8,
+                            Math.round(
+                              (indexStatus.indexedNotes / indexStatus.totalNotes) * 100
+                            )
+                          )}%`,
+                        },
+                      ]}
+                    />
+                  </View>
+                ) : null}
+              </>
+            ) : null}
+          </View>
+
           <Text style={styles.sectionLabel}>Your question</Text>
           <TextInput
             style={styles.input}
@@ -119,7 +237,7 @@ const AIQueryScreen: React.FC = () => {
             onChangeText={setQuestion}
             multiline
             textAlignVertical="top"
-            editable={!isLoading}
+            editable={!isLoading && !!indexStatus?.isReady}
           />
 
           <TouchableOpacity
@@ -275,6 +393,63 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 2,
+  },
+  indexCard: {
+    marginBottom: 14,
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: colors.inputBackground,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  indexHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  indexBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  indexBadgeReady: {
+    backgroundColor: '#E8FBF4',
+  },
+  indexBadgePending: {
+    backgroundColor: '#FFF6E8',
+  },
+  indexBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  indexBadgeTextReady: {
+    color: colors.success,
+  },
+  indexBadgeTextPending: {
+    color: '#B7791F',
+  },
+  indexText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textSecondary,
+  },
+  indexError: {
+    color: colors.danger,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  progressTrack: {
+    height: 10,
+    borderRadius: 999,
+    backgroundColor: '#E9EDF2',
+    marginTop: 12,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: colors.primary,
   },
   sectionLabel: {
     fontSize: 13,

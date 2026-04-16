@@ -103,6 +103,13 @@ export interface QueryResponse {
   sources: QuerySource[];
 }
 
+export interface QueryIndexStatus {
+  totalNotes: number;
+  indexedNotes: number;
+  pendingNotes: number;
+  isReady: boolean;
+}
+
 export type RootStackParamList = {
   Auth: undefined;
   MainTabs: undefined;
