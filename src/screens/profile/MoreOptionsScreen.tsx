@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   Alert,
+  Platform,
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Button from '../../components/Button';
@@ -13,8 +14,35 @@ import { useAuth } from '../../context/AuthContext';
 
 const MoreOptionsScreen = () => {
   const { user, logout } = useAuth();
+  const [isLoggingOut, setIsLoggingOut] = React.useState(false);
+
+  const performLogout = React.useCallback(async () => {
+    if (isLoggingOut) {
+      return;
+    }
+
+    setIsLoggingOut(true);
+    try {
+      await logout();
+    } catch {
+      Alert.alert('Logout failed', 'Unable to log out right now. Please try again.');
+    } finally {
+      setIsLoggingOut(false);
+    }
+  }, [isLoggingOut, logout]);
 
   const handleLogout = () => {
+    if (Platform.OS === 'web') {
+      const shouldLogout = typeof window !== 'undefined'
+        ? window.confirm('Are you sure you want to logout?')
+        : true;
+
+      if (shouldLogout) {
+        void performLogout();
+      }
+      return;
+    }
+
     Alert.alert('Logout', 'Are you sure you want to logout?', [
       {
         text: 'Cancel',
@@ -24,7 +52,7 @@ const MoreOptionsScreen = () => {
         text: 'Logout',
         style: 'destructive',
         onPress: () => {
-          void logout();
+          void performLogout();
         },
       },
     ]);
@@ -84,10 +112,12 @@ const MoreOptionsScreen = () => {
 
       <View style={styles.form}>
         <Button
-          title="Logout"
+          title={isLoggingOut ? 'Logging out...' : 'Logout'}
           onPress={handleLogout}
           variant="danger"
           style={styles.logoutButton}
+          loading={isLoggingOut}
+          disabled={isLoggingOut}
         />
       </View>
     </ScrollView>
