@@ -14,7 +14,7 @@ docker compose up --build
 
 By default, the frontend is built against:
 
-- `API_BASE_URL=http://localhost:5000/api/v1`
+- `API_BASE_URL=http://localhost:5001/api/v1`
 
 That matches the standalone backend compose in:
 
