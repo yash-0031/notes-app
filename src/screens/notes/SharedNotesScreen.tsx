@@ -16,15 +16,23 @@ import { formatTimestamp } from '../../utils/date';
 import { colors } from '../../constants/colors';
 import { useNotes } from '../../context/NotesContext';
 
+interface SharedListItem {
+  direction: 'incoming' | 'outgoing';
+  note: Note;
+}
+
 const SharedNotesScreen = () => {
   const navigation = useNavigation<any>();
-  const { sharedNotes, isLoading, error, fetchSharedNotes } = useNotes();
+  const { notes, sharedNotes, isLoading, error, fetchNotes, fetchSharedNotes } = useNotes();
   const [searchQuery, setSearchQuery] = useState('');
 
   useFocusEffect(
     useCallback(() => {
+      if (notes.length === 0) {
+        void fetchNotes().catch(() => undefined);
+      }
       void fetchSharedNotes().catch(() => undefined);
-    }, [fetchSharedNotes])
+    }, [fetchNotes, fetchSharedNotes, notes.length])
   );
 
   useEffect(() => {
@@ -33,16 +41,29 @@ const SharedNotesScreen = () => {
     }
   }, [error]);
 
+  const combinedNotes = useMemo<SharedListItem[]>(() => {
+    const outgoing = notes
+      .filter((note) => !note.isArchived && note.shareCount > 0)
+      .map((note) => ({ direction: 'outgoing' as const, note }));
+    const incoming = sharedNotes.map((note) => ({ direction: 'incoming' as const, note }));
+
+    return [...outgoing, ...incoming].sort((left, right) => {
+      const leftTime = left.note.updatedAt ?? left.note.createdAt;
+      const rightTime = right.note.updatedAt ?? right.note.createdAt;
+      return new Date(rightTime).getTime() - new Date(leftTime).getTime();
+    });
+  }, [notes, sharedNotes]);
+
   const filteredNotes = useMemo(() => {
-    if (!searchQuery.trim()) return sharedNotes;
+    if (!searchQuery.trim()) return combinedNotes;
 
     const query = searchQuery.toLowerCase();
-    return sharedNotes.filter(
-      (item) =>
-        item.title.toLowerCase().includes(query) ||
-        (item.content ?? '').toLowerCase().includes(query)
+    return combinedNotes.filter(
+      ({ note }) =>
+        note.title.toLowerCase().includes(query) ||
+        (note.content ?? '').toLowerCase().includes(query)
     );
-  }, [sharedNotes, searchQuery]);
+  }, [combinedNotes, searchQuery]);
 
   const openSharedNote = useCallback(
     (note: Note) => {
@@ -54,29 +75,39 @@ const SharedNotesScreen = () => {
     [navigation]
   );
 
-  const renderSharedNote = ({ item }: { item: Note }) => (
-    <TouchableOpacity style={styles.noteCard} onPress={() => openSharedNote(item)}>
+  const renderSharedNote = ({ item }: { item: SharedListItem }) => (
+    <TouchableOpacity style={styles.noteCard} onPress={() => openSharedNote(item.note)}>
       <View style={styles.noteHeader}>
         <View style={styles.avatarInitials}>
-          <MaterialIcons name="share" size={18} color={colors.textWhite} />
+          <MaterialIcons
+            name={item.direction === 'outgoing' ? 'outbound' : 'share'}
+            size={18}
+            color={colors.textWhite}
+          />
         </View>
         <View style={styles.userInfo}>
-          <Text style={styles.userName}>Shared note</Text>
+          <Text style={styles.userName}>
+            {item.direction === 'outgoing' ? 'Shared by you' : 'Shared with you'}
+          </Text>
           <Text style={styles.sharedTime}>
-            Opened {formatTimestamp(item.updatedAt ?? item.createdAt)}
+            {item.direction === 'outgoing'
+              ? `${item.note.shareCount} active ${item.note.shareCount === 1 ? 'share' : 'shares'}`
+              : `Opened ${formatTimestamp(item.note.updatedAt ?? item.note.createdAt)}`}
           </Text>
         </View>
       </View>
       <View style={styles.noteContent}>
         <Text style={styles.noteTitle} numberOfLines={2}>
-          {item.title}
+          {item.note.title}
         </Text>
         <Text style={styles.notePreview} numberOfLines={3}>
-          {item.content ?? 'Tap to load the full note.'}
+          {item.note.content ?? 'Tap to load the full note.'}
         </Text>
       </View>
       <View style={styles.openRow}>
-        <Text style={styles.openText}>Open note</Text>
+        <Text style={styles.openText}>
+          {item.direction === 'outgoing' ? 'Open shared note' : 'Open note'}
+        </Text>
         <MaterialIcons name="chevron-right" size={20} color={colors.primary} />
       </View>
     </TouchableOpacity>
@@ -140,7 +171,7 @@ const SharedNotesScreen = () => {
       <FlatList
         data={filteredNotes}
         renderItem={renderSharedNote}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => `${item.direction}-${item.note.id}`}
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={renderEmptyState}
         showsVerticalScrollIndicator={false}
