@@ -1,9 +1,11 @@
 import {
   ApiNote,
   ApiQuerySource,
+  ApiShare,
   ApiUser,
   Note,
   QuerySource,
+  Share,
   User,
 } from '../types';
 
@@ -37,5 +39,16 @@ export function mapQuerySource(api: ApiQuerySource): QuerySource {
     noteTitle: api.note_title,
     chunkText: api.chunk_text,
     similarityScore: api.similarity_score,
+  };
+}
+
+export function mapShare(api: ApiShare): Share {
+  return {
+    id: api.id,
+    noteId: api.note_id,
+    sharedWithUserId: api.shared_with_user_id,
+    sharedWithEmail: api.shared_with_email,
+    permission: api.permission,
+    createdAt: api.created_at,
   };
 }

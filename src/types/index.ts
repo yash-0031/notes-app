@@ -65,8 +65,18 @@ export interface ApiShare {
   id: string;
   note_id: string;
   shared_with_user_id: string;
+  shared_with_email?: string;
   permission: 'VIEWER' | 'EDITOR';
   created_at: string;
+}
+
+export interface Share {
+  id: string;
+  noteId: string;
+  sharedWithUserId: string;
+  sharedWithEmail?: string;
+  permission: 'VIEWER' | 'EDITOR';
+  createdAt: string;
 }
 
 export interface ApiQuerySource {

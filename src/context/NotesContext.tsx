@@ -8,9 +8,17 @@ import React, {
   useState,
 } from 'react';
 import apiClient from '../services/api';
-import { ApiNote, ApiPaginatedNotes, ApiQueryResponse, Note, QueryResponse } from '../types';
+import {
+  ApiNote,
+  ApiPaginatedNotes,
+  ApiQueryResponse,
+  ApiShare,
+  Note,
+  QueryResponse,
+  Share,
+} from '../types';
 import favoritesStorage from '../utils/favoritesStorage';
-import { mapNote, mapQuerySource } from '../utils/mappers';
+import { mapNote, mapQuerySource, mapShare } from '../utils/mappers';
 import { useAuth } from './AuthContext';
 
 interface Pagination {
@@ -35,6 +43,12 @@ interface NotesContextType {
   archiveNote: (noteId: string) => Promise<void>;
   toggleStar: (noteId: string) => Promise<void>;
   shareNote: (noteId: string, email: string, permission: 'VIEWER' | 'EDITOR') => Promise<void>;
+  fetchNoteShares: (noteId: string) => Promise<Share[]>;
+  updateSharePermission: (
+    noteId: string,
+    shareId: string,
+    permission: 'VIEWER' | 'EDITOR'
+  ) => Promise<Share>;
   revokeShare: (noteId: string, shareId: string) => Promise<void>;
   searchNotes: (query: string) => Promise<void>;
   queryNotes: (question: string, topK?: number) => Promise<QueryResponse>;
@@ -256,11 +270,55 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       await apiClient.delete(`/notes/${noteId}/share/${shareId}`);
       setSharedNotes((previous) => previous.filter((note) => note.id !== noteId));
+      setNotes((previous) =>
+        previous.map((note) =>
+          note.id === noteId
+            ? { ...note, shareCount: Math.max(0, note.shareCount - 1) }
+            : note
+        )
+      );
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to revoke share');
       throw err;
     }
   }, []);
+
+  const fetchNoteShares = useCallback(async (noteId: string): Promise<Share[]> => {
+    try {
+      const response = await apiClient.get<{ shares: ApiShare[] }>(`/notes/${noteId}/shares`);
+      return response.data.shares.map(mapShare);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to fetch note shares');
+      throw err;
+    }
+  }, []);
+
+  const updateSharePermission = useCallback(
+    async (
+      noteId: string,
+      shareId: string,
+      permission: 'VIEWER' | 'EDITOR'
+    ): Promise<Share> => {
+      try {
+        const response = await apiClient.put<{ share: ApiShare; note: ApiNote }>(
+          `/notes/${noteId}/share/${shareId}`,
+          { permission }
+        );
+        setNotes((previous) =>
+          previous.map((note) =>
+            note.id === noteId
+              ? { ...note, ...mapNote(response.data.note, note.isStarred) }
+              : note
+          )
+        );
+        return mapShare(response.data.share);
+      } catch (err: any) {
+        setError(err.response?.data?.message || 'Failed to update share');
+        throw err;
+      }
+    },
+    []
+  );
 
   const searchNotes = useCallback(
     async (query: string) => {
@@ -302,6 +360,8 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       archiveNote,
       toggleStar,
       shareNote,
+      fetchNoteShares,
+      updateSharePermission,
       revokeShare,
       searchNotes,
       queryNotes,
@@ -317,11 +377,13 @@ export const NotesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       notes,
       pagination,
       queryNotes,
+      fetchNoteShares,
       revokeShare,
       searchNotes,
       shareNote,
       sharedNotes,
       toggleStar,
+      updateSharePermission,
       updateNote,
     ]
   );
