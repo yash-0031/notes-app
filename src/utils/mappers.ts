@@ -25,6 +25,7 @@ export function mapNote(api: ApiNote, isStarred = false): Note {
     title: api.title,
     content: api.content,
     isArchived: api.is_archived,
+    isIndexed: api.is_indexed ?? false,
     isStarred,
     sharePermission: api.share_permission,
     shareCount: api.share_count ?? 0,

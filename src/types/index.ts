@@ -11,6 +11,7 @@ export interface Note {
   title: string;
   content?: string;
   isArchived: boolean;
+  isIndexed: boolean;
   isStarred: boolean;
   sharePermission?: 'VIEWER' | 'EDITOR';
   shareCount: number;
@@ -31,6 +32,7 @@ export interface ApiNote {
   title: string;
   content?: string;
   is_archived: boolean;
+  is_indexed?: boolean;
   share_permission?: 'VIEWER' | 'EDITOR';
   share_count?: number;
   updated_at?: string;

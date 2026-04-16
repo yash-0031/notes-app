@@ -52,6 +52,26 @@ const NoteCard: React.FC<NoteCardProps> = ({
             {note.isArchived ? 'Archived' : 'Active'}
           </Text>
         </View>
+        <View
+          style={[
+            styles.aiBadge,
+            note.isIndexed ? styles.aiBadgeReady : styles.aiBadgePending,
+          ]}
+        >
+          <MaterialIcons
+            name={note.isIndexed ? 'auto-awesome' : 'hourglass-empty'}
+            size={12}
+            color={note.isIndexed ? colors.success : '#B7791F'}
+          />
+          <Text
+            style={[
+              styles.aiBadgeText,
+              note.isIndexed ? styles.aiBadgeTextReady : styles.aiBadgeTextPending,
+            ]}
+          >
+            {note.isIndexed ? 'AI Indexed' : 'AI Pending'}
+          </Text>
+        </View>
         {note.shareCount > 0 ? (
           <View style={styles.sharedBadge}>
             <MaterialIcons name="share" size={12} color={colors.primary} />
@@ -131,6 +151,20 @@ const styles = StyleSheet.create({
     marginRight: 8,
     backgroundColor: '#EEF0FF',
   },
+  aiBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    marginRight: 8,
+  },
+  aiBadgeReady: {
+    backgroundColor: '#E8FBF4',
+  },
+  aiBadgePending: {
+    backgroundColor: '#FFF6E8',
+  },
   noteBadgeText: {
     fontSize: 12,
     fontWeight: '600',
@@ -141,6 +175,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: colors.primary,
+  },
+  aiBadgeText: {
+    marginLeft: 4,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  aiBadgeTextReady: {
+    color: colors.success,
+  },
+  aiBadgeTextPending: {
+    color: '#B7791F',
   },
   timestamp: {
     fontSize: 12,
